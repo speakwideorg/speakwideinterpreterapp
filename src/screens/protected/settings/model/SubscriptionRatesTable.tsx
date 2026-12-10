@@ -35,6 +35,10 @@ interface Rate {
   };
 }
 
+// The rate is what the interpreter earns per hour, in full.
+const asHourlyEarnings = (value?: string) =>
+  value ? `$${value}/hr` : '—';
+
 const TAB_TITLES: InterpreterTypeInterface[] = ['Certified', 'Qualified'];
 
 export const SubscriptionRatesTable: React.FC = () => {
@@ -85,13 +89,13 @@ export const SubscriptionRatesTable: React.FC = () => {
       ]}
     >
       <View style={styles.cell}>
-        <Text style={styles.cellText}>{item.price.audio}</Text>
+        <Text style={styles.cellText}>{asHourlyEarnings(item.price.audio)}</Text>
       </View>
       <View style={styles.cell}>
-        <Text style={styles.cellText}>{item.price.video}</Text>
+        <Text style={styles.cellText}>{asHourlyEarnings(item.price.video)}</Text>
       </View>
       <View style={styles.cell}>
-        <Text style={styles.cellText}>{item.price.onsite}</Text>
+        <Text style={styles.cellText}>{asHourlyEarnings(item.price.onsite)}</Text>
       </View>
     </View>
   );
@@ -157,11 +161,25 @@ export const SubscriptionRatesTable: React.FC = () => {
           )}
         </View>
       </View>
+
+      <Text style={styles.earningsNote}>
+        This is what you earn per hour, billed by the minute. The Speakwide
+        platform fee is charged to the client — nothing is deducted from your
+        rate. You are paid as an independent contractor and are responsible for
+        your own taxes.
+      </Text>
     </View>
   );
 };
 
 const styles = StyleSheet.create({
+  earningsNote: {
+    fontFamily: Fonts.Inter_Regular,
+    color: Colors.gray,
+    fontSize: normalize(8.5),
+    marginTop: normalize(10),
+    lineHeight: normalize(13),
+  },
   selectionContainer: {
     backgroundColor: Colors.alabaster,
     height: normalize(45),
