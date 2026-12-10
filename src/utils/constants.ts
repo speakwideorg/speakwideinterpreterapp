@@ -112,6 +112,9 @@ export const API = {
     raiseDispute: '/dispute/interpreter/create',
     disputeCategory: '/disputeCategory/list',
     disputeChatList: '/dispute-or-support/chat-list',
+    // Session time adjustment: `${adjustmentBase}${id}/adjustment`
+    adjustmentBase: '/session/',
+    submitAdjustmentBase: '/interpreter/session/',
   },
   notification: {
     noti_list: '/notifications/list',

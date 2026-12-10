@@ -1,4 +1,7 @@
 import { NavigatorScreenParams } from "@react-navigation/native";
+import { AdjustSessionParams } from './adjustment';
+
+export * from './adjustment';
 
 type SuccessScreenProps = {
   title?: string;
@@ -89,6 +92,7 @@ export type DashboardStackParamList = {
   RaiseDispute: {
     item: any;
   };
+  AdjustSession: AdjustSessionParams;
   Success: SuccessScreenProps;
 };
 

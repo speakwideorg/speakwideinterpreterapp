@@ -17,6 +17,7 @@ import {
 import Home from '@app/screens/protected/Dashboard';
 import { renderScreens } from './navigationUtils';
 import SessionDetails from '@app/screens/protected/Dashboard/SessionDetails';
+import AdjustSession from '@app/screens/protected/Dashboard/AdjustSession';
 import Calender from '@app/screens/protected/Calender';
 import SessionHistoryScreen from '@app/screens/protected/SessionHistory';
 import JoiningLoader from '@app/screens/default/JoiningLoader';
@@ -63,6 +64,7 @@ const Dashboard = () => {
     Home,
     SessionViewList,
     SessionDetails,
+    AdjustSession,
     Success,
     RaiseDispute: RaiseDisputeScreen,
   };

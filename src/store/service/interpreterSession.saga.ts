@@ -4,6 +4,10 @@ import { AxiosResponse } from 'axios';
 import { call, put, takeLatest } from 'redux-saga/effects';
 import { showMessage } from '@app/utils/helpers/Toast';
 import {
+  getSessionAdjustmentFailure,
+  getSessionAdjustmentSuccess,
+  submitSessionAdjustmentFailure,
+  submitSessionAdjustmentSuccess,
   acceptSessionFailure,
   acceptSessionSuccess,
   declineRequestedSessionFailure,
@@ -537,7 +541,78 @@ function* handleDisputeChatList(action: any) {
 }
 
 
+function* handleGetSessionAdjustment(action: any) {
+  try {
+    const result: AxiosResponse<any> = yield call(
+      instance.get,
+      `${API.session.adjustmentBase}${action.payload.id}/adjustment`,
+    );
+
+    if (result?.status === 200) {
+      yield put(
+        getSessionAdjustmentSuccess({
+          response: { ...(result?.data?.data || {}), requestedFor: action.payload.id },
+        }),
+      );
+    } else {
+      yield put(getSessionAdjustmentFailure({ response: result?.data }));
+    }
+  } catch (error: any) {
+    // Not shown to the user: a failed lookup simply hides the adjustment UI.
+    yield put(
+      getSessionAdjustmentFailure({
+        response: error?.response?.data?.message || error.message,
+      }),
+    );
+  }
+}
+
+function* handleSubmitSessionAdjustment(action: any) {
+  try {
+    const result: AxiosResponse<any> = yield call(
+      instance.post,
+      `${API.session.submitAdjustmentBase}${action.payload.id}/adjustment`,
+      action.payload.formData,
+      {
+        headers: {
+          'Content-Type': 'multipart/form-data',
+        },
+      },
+    );
+
+    if (result?.status === 200) {
+      yield put(
+        submitSessionAdjustmentSuccess({ response: result?.data?.data }),
+      );
+      const sentTo = result?.data?.data?.sentTo;
+      showMessage(
+        sentTo === 'admin'
+          ? 'Adjustment sent to SpeakWide for review'
+          : result?.data?.message || 'Adjustment sent to the client for approval',
+      );
+    } else {
+      yield put(submitSessionAdjustmentFailure({ response: result?.data }));
+      showMessage(result?.data?.message);
+    }
+  } catch (error: any) {
+    const message =
+      error?.response?.data?.message ||
+      error.message ||
+      'Unable to submit the adjustment';
+    yield put(submitSessionAdjustmentFailure({ response: message }));
+    showMessage(message);
+  }
+}
+
 function* interpreterSession() {
+  yield takeLatest(
+    'interpreterSession/getSessionAdjustmentRequest',
+    handleGetSessionAdjustment,
+  );
+  yield takeLatest(
+    'interpreterSession/submitSessionAdjustmentRequest',
+    handleSubmitSessionAdjustment,
+  );
   yield takeLatest(
     'interpreterSession/getInterpreterListRequest',
     handleGetInterpreterList,

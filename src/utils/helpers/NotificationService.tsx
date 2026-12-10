@@ -165,6 +165,9 @@ export const handleNotificationNavigation = (msg: any) => {
     case 'scheduled_session_updated':
       _handleNavigate('ScheduledDetails');
       break;
+    case 'session_adjustment_resolved':
+      _handleNavigate('CompletedDetails');
+      break;
     case 'support_chat':
     case 'support_message':
       navigate('SupportChat');
