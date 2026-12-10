@@ -27,6 +27,8 @@ interface AuthState {
   disputeCreateResponse: any;
   disputeCategoryListResponse: any;
   disputeChatListResponse: any;
+  getSessionAdjustmentResponse: any;
+  submitSessionAdjustmentResponse: any;
 }
 
 const initialState: AuthState = {
@@ -51,6 +53,8 @@ const initialState: AuthState = {
   disputeDetailsResponse: {},
   disputeCategoryListResponse: {},
   disputeChatListResponse: {},
+  getSessionAdjustmentResponse: {},
+  submitSessionAdjustmentResponse: {},
 };
 
 const interpreterSessionSlice = createSlice({
@@ -63,6 +67,40 @@ const interpreterSessionSlice = createSlice({
     },
     resetInterpreterSessionToken(state) {
       state.getInterpreterSessionTokenResponse = {};
+    },
+
+    // session time adjustment (Item 8)
+    resetSessionAdjustment(state) {
+      state.getSessionAdjustmentResponse = {};
+      state.submitSessionAdjustmentResponse = {};
+    },
+    getSessionAdjustmentRequest(state, action) {
+      state.loading = true;
+      state.status = action.type;
+    },
+    getSessionAdjustmentSuccess(state, action: payload_interface) {
+      state.loading = false;
+      state.status = action.type;
+      state.getSessionAdjustmentResponse = action?.payload?.response;
+    },
+    getSessionAdjustmentFailure(state, action: payload_interface) {
+      state.loading = false;
+      state.status = action.type;
+      state.getSessionAdjustmentResponse = {};
+    },
+    submitSessionAdjustmentRequest(state, action) {
+      state.loading = true;
+      state.status = action.type;
+    },
+    submitSessionAdjustmentSuccess(state, action: payload_interface) {
+      state.loading = false;
+      state.status = action.type;
+      state.submitSessionAdjustmentResponse = action?.payload?.response;
+    },
+    submitSessionAdjustmentFailure(state, action: payload_interface) {
+      state.loading = false;
+      state.status = action.type;
+      state.submitSessionAdjustmentResponse = action?.payload?.response;
     },
 
     getInterpreterSessionTokenRequest(state, action) {
@@ -452,6 +490,15 @@ export const {
   disputeChatListRequest,
   disputeChatListSuccess,
   disputeChatListFailure,
+
+  // session time adjustment
+  resetSessionAdjustment,
+  getSessionAdjustmentRequest,
+  getSessionAdjustmentSuccess,
+  getSessionAdjustmentFailure,
+  submitSessionAdjustmentRequest,
+  submitSessionAdjustmentSuccess,
+  submitSessionAdjustmentFailure,
 } = interpreterSessionSlice.actions;
 
 export default interpreterSessionSlice.reducer;

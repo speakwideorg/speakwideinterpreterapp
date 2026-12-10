@@ -10,7 +10,12 @@ import {
   TouchableOpacity,
 } from 'react-native';
 import { StackScreenProps } from '@react-navigation/stack';
-import { DashboardStackParamList } from '@app/types';
+import {
+  DashboardStackParamList,
+  SessionAdjustment,
+  SessionAdjustmentSummary,
+  adjustmentStatusLabel,
+} from '@app/types';
 import { Colors, Fonts, Icons, Images } from '@app/themes';
 import { normalize } from '@app/utils/orientation';
 import { hexToRGB } from '@app/utils/helpers';
@@ -26,6 +31,8 @@ import {
   declineRequestedSessionRequest,
   declineSessionRequest,
   getInterpreterDetailsRequest,
+  getSessionAdjustmentRequest,
+  resetSessionAdjustment,
   getSessionUpdateApproveRequest,
   getSessionUpdateRejectRequest,
 } from '@app/store/slice/interpreterSession.slice';
@@ -83,6 +90,55 @@ const SessionDetails: FC<Props> = ({ route }) => {
       dispatch(getInterpreterDetailsRequest({ id: details?._id }));
     }
   }, [isFcoused]);
+
+  // Session time adjustment (Item 8): completed sessions only.
+  const isCompletedView = type === 'CompletedDetails';
+  const getSessionAdjustmentResponse = useAppSelector(
+    state => state.interpreterSession.getSessionAdjustmentResponse,
+  );
+  useEffect(() => {
+    if (isFcoused && isCompletedView && details?._id) {
+      dispatch(getSessionAdjustmentRequest({ id: details._id }));
+    }
+  }, [isFcoused, isCompletedView, details?._id]);
+  useEffect(
+    () => () => {
+      dispatch(resetSessionAdjustment());
+    },
+    [],
+  );
+
+  const adjustmentSummary: SessionAdjustmentSummary | null = useMemo(() => {
+    const r = getSessionAdjustmentResponse as SessionAdjustmentSummary & {
+      requestedFor?: string;
+    };
+    if (!isCompletedView || !r?.featureEnabled || r.requestedFor !== details?._id) {
+      return null;
+    }
+    return r;
+  }, [getSessionAdjustmentResponse, isCompletedView, details?._id]);
+
+  const shownAdjustment: SessionAdjustment | null = useMemo(() => {
+    if (!adjustmentSummary) return null;
+    const list = adjustmentSummary.adjustments || [];
+    return adjustmentSummary.activeAdjustment || list[list.length - 1] || null;
+  }, [adjustmentSummary]);
+
+  const canRequestAdjustment = !!adjustmentSummary?.canRequestAdjustment;
+
+  const onAdjustTime = useCallback(() => {
+    const s = adjustmentSummary?.session;
+    if (!s?._id) return;
+    navigate('AdjustSession', {
+      sessionId: s._id,
+      sessionRef: s.session_ref_number,
+      bookedStart: s.start_date_time,
+      bookedEnd: s.end_date_time,
+      isOnSite: !!s.isOnSite,
+      adjustmentWindowEndsAt: adjustmentSummary?.adjustmentWindowEndsAt,
+      requestWillGoToAdmin: !!adjustmentSummary?.requestWillGoToAdmin,
+    });
+  }, [adjustmentSummary]);
   useEffect(() => {
     console.log('isFromNotificationList', isFromNotificationList, details);
     if (isFromNotificationList && details?.notification_id) {
@@ -360,6 +416,47 @@ const SessionDetails: FC<Props> = ({ route }) => {
             </View>
           </View>
 
+          {shownAdjustment && (
+            <View style={styles.card}>
+              <View style={styles.adjustmentHeader}>
+                <Text style={styles.adjustmentTitle}>Time adjustment</Text>
+                <View
+                  style={[
+                    styles.statusChip,
+                    shownAdjustment.status === 'paid' && styles.statusChipPaid,
+                    (shownAdjustment.status === 'disputed' ||
+                      shownAdjustment.status === 'rejected') &&
+                      styles.statusChipAlert,
+                  ]}
+                >
+                  <Text style={styles.statusChipText}>
+                    {adjustmentStatusLabel(shownAdjustment)}
+                  </Text>
+                </View>
+              </View>
+              <Text style={styles.infoLabel}>Reported time</Text>
+              <Text style={styles.infoValue}>
+                {moment(shownAdjustment.actualStart).local().format('DD MMM, hh:mm A')}
+                {' – '}
+                {moment(shownAdjustment.actualEnd).local().format('hh:mm A')}
+                {` (${Math.floor(shownAdjustment.billableMinutes / 60)}h ${
+                  shownAdjustment.billableMinutes % 60
+                }m billed)`}
+              </Text>
+              {Number(shownAdjustment.newInterpreterNet) > 0 && (
+                <Text style={[styles.infoValue, styles.adjustmentPayout]}>
+                  Your payout: ${Number(shownAdjustment.oldInterpreterNet).toFixed(2)} → $
+                  {Number(shownAdjustment.newInterpreterNet).toFixed(2)}
+                </Text>
+              )}
+              {!!shownAdjustment.adminNote && (
+                <Text style={[styles.infoValue, styles.adjustmentPayout]}>
+                  Note from SpeakWide: {shownAdjustment.adminNote}
+                </Text>
+              )}
+            </View>
+          )}
+
           {/* Session Info */}
           <View style={styles.card}>
             <InfoRow icon={Icons.calendar} label="Date" value={dateString} />
@@ -462,6 +559,27 @@ const SessionDetails: FC<Props> = ({ route }) => {
             />
           </View>
         )}
+      {isCompletedView && canRequestAdjustment && (
+        <View
+          style={[
+            styles.btnRow,
+            {
+              marginBottom: insets.bottom > 0 ? insets.bottom : normalize(16),
+            },
+          ]}
+        >
+          <Button
+            onPress={onAdjustTime}
+            title={
+              adjustmentSummary?.requestWillGoToAdmin
+                ? 'Send 2nd request to Admin'
+                : 'Adjust time'
+            }
+            width="100%"
+            marginTop={10}
+          />
+        </View>
+      )}
       {type === 'RequestDetails' && (
         <View
           style={[
@@ -630,6 +748,39 @@ const styles = StyleSheet.create({
     fontFamily: Fonts.Inter_Regular,
     color: Colors.dark_grey,
     lineHeight: normalize(18),
+  },
+  adjustmentHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    marginBottom: normalize(10),
+  },
+  adjustmentTitle: {
+    fontSize: normalize(13),
+    fontFamily: Fonts.Inter_SemiBold,
+    color: Colors.night_blue,
+  },
+  statusChip: {
+    paddingHorizontal: normalize(8),
+    paddingVertical: normalize(3),
+    borderRadius: normalize(10),
+    backgroundColor: '#F6F0FF',
+    flexShrink: 1,
+    marginLeft: normalize(8),
+  },
+  statusChipPaid: {
+    backgroundColor: '#E6F6EC',
+  },
+  statusChipAlert: {
+    backgroundColor: '#FDECEA',
+  },
+  statusChipText: {
+    fontSize: normalize(10),
+    fontFamily: Fonts.Inter_Medium,
+    color: Colors.night_blue,
+  },
+  adjustmentPayout: {
+    marginTop: normalize(6),
   },
   btnRow: {
     height: normalize(85),

@@ -121,6 +121,9 @@ const Notifications = () => {
             case 'scheduled_session_updated':
               handleNavigate('ScheduledDetails');
               break;
+            case 'session_adjustment_resolved':
+              handleNavigate('CompletedDetails');
+              break;
             default:
               navigate('Notifications');
               break;

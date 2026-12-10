@@ -100,7 +100,10 @@ export const syncSessionToDeviceCalendar = async (
       const existing = await RNCalendarEvents.findEventById(existingId);
       if (existing) {
         if (!silent) {
-          Alert.alert('Already synced', 'This session is already in your calendar.');
+          Alert.alert(
+            'Already synced',
+            'This session is already in your calendar.',
+          );
         }
         return 'already_synced';
       }
@@ -112,7 +115,10 @@ export const syncSessionToDeviceCalendar = async (
       calendars.find(c => c.allowsModifications);
     if (!calendar) {
       if (!silent) {
-        Alert.alert('No calendar available', 'No writable calendar was found on this device.');
+        Alert.alert(
+          'No calendar available',
+          'No writable calendar was found on this device.',
+        );
       }
       return 'no_calendar';
     }
@@ -147,7 +153,10 @@ export const syncSessionToDeviceCalendar = async (
   } catch (error) {
     console.log('[calendarSync] error', error);
     if (!silent) {
-      Alert.alert('Sync failed', 'Could not add this session to your calendar.');
+      Alert.alert(
+        'Sync failed',
+        'Could not add this session to your calendar.',
+      );
     }
     return 'error';
   }
