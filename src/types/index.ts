@@ -83,8 +83,8 @@ export type DashboardStackParamList = {
   };
   SessionDetails: {
     details: any;
-    type: 'RequestDetails' | 'ScheduledDetails';
-    from: string;
+    type: 'RequestDetails' | 'ScheduledDetails' | 'CompletedDetails';
+    from?: string;
   };
   RaiseDispute: {
     item: any;

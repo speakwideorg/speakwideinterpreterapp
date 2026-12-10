@@ -33,8 +33,14 @@
 		<key>NSAllowsLocalNetworking</key>
 		<true/>
 	</dict>
+	<key>LSApplicationQueriesSchemes</key>
+	<array>
+		<string>comgooglemaps</string>
+	</array>
 	<key>NSCalendarsUsageDescription</key>
 	<string>This app requires access to your calendar that is used for scheduling and reminders.</string>
+	<key>NSCalendarsFullAccessUsageDescription</key>
+	<string>This app adds your scheduled SpeakWide sessions to your calendar and checks they are not added twice.</string>
 	<key>NSCameraUsageDescription</key>
 	<string>Camera access is required to capture photos for profile and verification purposes.</string>
 	<key>NSContactsUsageDescription</key>
