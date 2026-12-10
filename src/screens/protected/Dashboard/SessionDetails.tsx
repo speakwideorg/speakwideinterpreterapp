@@ -1,5 +1,5 @@
 /* eslint-disable react-hooks/exhaustive-deps */
-import React, { FC, useEffect, useMemo } from 'react';
+import React, { FC, useCallback, useEffect, useMemo, useState } from 'react';
 import {
   View,
   Text,
@@ -7,6 +7,7 @@ import {
   StyleSheet,
   Dimensions,
   ScrollView,
+  TouchableOpacity,
 } from 'react-native';
 import { StackScreenProps } from '@react-navigation/stack';
 import { DashboardStackParamList } from '@app/types';
@@ -34,6 +35,12 @@ import Css from '@app/themes/Css';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Loader from '@app/utils/helpers/Loader';
 import { notificationMarkReadRequest } from '@app/store/slice/Notification.slice';
+import { openDirections } from '@app/utils/helpers/maps';
+import {
+  isSessionSyncedToCalendar,
+  syncSessionToDeviceCalendar,
+} from '@app/utils/helpers/calendarSync';
+import { showMessage } from '@app/utils/helpers/Toast';
 
 const { width } = Dimensions.get('screen');
 
@@ -50,7 +57,7 @@ const InfoRow: FC<InfoRowProps> = React.memo(({ icon, label, value }) => (
     <View style={styles.iconWrapper}>
       <Image source={icon} style={styles.iconStyle} />
     </View>
-    <View>
+    <View style={styles.infoTextWrapper}>
       <Text style={styles.infoLabel}>{label}</Text>
       <Text style={styles.infoValue}>{value}</Text>
     </View>
@@ -166,6 +173,54 @@ const SessionDetails: FC<Props> = ({ route }) => {
     [getInterpreterDetailsResponse],
   );
 
+  const sessionId = getInterpreterDetailsResponse?._id;
+  const isOnSite = !!getInterpreterDetailsResponse?.isOnSite;
+  const sessionLocation = getInterpreterDetailsResponse?.location;
+  const canOpenDirections = isOnSite && !!sessionLocation;
+
+  const [isCalendarSynced, setIsCalendarSynced] = useState(false);
+  const [isSyncingCalendar, setIsSyncingCalendar] = useState(false);
+
+  useEffect(() => {
+    let active = true;
+    setIsCalendarSynced(false);
+    if (type === 'ScheduledDetails' && sessionId) {
+      isSessionSyncedToCalendar(sessionId).then(synced => {
+        if (active) setIsCalendarSynced(synced);
+      });
+    }
+    return () => {
+      active = false;
+    };
+  }, [type, sessionId]);
+
+  const onSyncToCalendar = useCallback(async () => {
+    const s = getInterpreterDetailsResponse;
+    if (!s?._id || isSyncingCalendar) return;
+    setIsSyncingCalendar(true);
+    const result = await syncSessionToDeviceCalendar(
+      {
+        _id: s._id,
+        session_ref_number: s.session_ref_number,
+        start_date_time: s.start_date_time,
+        end_date_time: s.end_date_time,
+        isOnSite: !!s.isOnSite,
+        location: s.location,
+        formatTitle: s.format?.title,
+        languages: languagesString,
+        expertise: s.type?.expertise_display_name,
+      },
+      s.client?.full_name,
+    );
+    setIsSyncingCalendar(false);
+    if (result === 'synced') {
+      showMessage('Session added to your calendar');
+    }
+    if (result === 'synced' || result === 'already_synced') {
+      setIsCalendarSynced(true);
+    }
+  }, [getInterpreterDetailsResponse, isSyncingCalendar, languagesString]);
+
   useEffect(() => {
     switch (status) {
       case 'interpreterSession/declineSessionSuccess': {
@@ -244,8 +299,9 @@ const SessionDetails: FC<Props> = ({ route }) => {
           </Text>
           {type === 'ScheduledDetails' && (
             <Button
-              title="Sync to calendar"
-              onPress={() => {}}
+              title={isCalendarSynced ? 'Synced ✓' : 'Sync to calendar'}
+              onPress={onSyncToCalendar}
+              disabled={isCalendarSynced || isSyncingCalendar}
               width={'42%'}
               fontFamily={Fonts.Inter_Medium}
               fontSize={normalize(11.5)}
@@ -274,23 +330,32 @@ const SessionDetails: FC<Props> = ({ route }) => {
                 {getInterpreterDetailsResponse?.client?.full_name}
               </Text>
 
-              <View style={styles.locationRow}>
+              <TouchableOpacity
+                style={styles.locationRow}
+                disabled={!canOpenDirections}
+                activeOpacity={0.7}
+                accessibilityRole={canOpenDirections ? 'link' : undefined}
+                accessibilityHint={
+                  canOpenDirections ? 'Opens driving directions in Maps' : undefined
+                }
+                onPress={() =>
+                  openDirections(
+                    sessionLocation,
+                    getInterpreterDetailsResponse?.geo_loc,
+                  )
+                }
+              >
                 <Image source={Icons.location} style={styles.locationIcon} />
 
-                <Text style={styles.address}>
-                  {getInterpreterDetailsResponse?.location
-                    ? getInterpreterDetailsResponse?.location
-                    : 'Nil'}
+                <Text
+                  style={[styles.address, canOpenDirections && styles.addressLink]}
+                >
+                  {sessionLocation ? sessionLocation : 'Nil'}
                 </Text>
-              </View>
+              </TouchableOpacity>
 
-              {getInterpreterDetailsResponse?.isOnSite && (
-                <Text style={[styles.address, { marginTop: normalize(3) }]}>
-                  Lat & Lng:{' '}
-                  {getInterpreterDetailsResponse?.geo_loc?.coordinates?.join(
-                    ',',
-                  )}
-                </Text>
+              {canOpenDirections && (
+                <Text style={styles.directionsCue}>Get directions ›</Text>
               )}
             </View>
           </View>
@@ -488,18 +553,31 @@ const styles = StyleSheet.create({
   },
   locationRow: {
     flexDirection: 'row',
-    alignItems: 'center',
+    alignItems: 'flex-start',
   },
   locationIcon: {
     height: normalize(12),
     width: normalize(12),
     marginRight: normalize(5),
+    marginTop: normalize(1),
   },
   address: {
     fontFamily: Fonts.Inter_Regular,
     fontSize: normalize(11),
     color: '#535353',
     flexShrink: 1, // prevents overflow and enables wrapping
+    flex: 1,
+  },
+  addressLink: {
+    color: Colors.purple,
+    textDecorationLine: 'underline',
+  },
+  directionsCue: {
+    fontFamily: Fonts.Inter_Medium,
+    fontSize: normalize(10.5),
+    color: Colors.purple,
+    marginTop: normalize(4),
+    marginLeft: normalize(17),
   },
   rowBetween: {
     flexDirection: 'row',
@@ -531,10 +609,15 @@ const styles = StyleSheet.create({
     color: '#9EA0A4',
     marginBottom: normalize(5),
   },
+  infoTextWrapper: {
+    flex: 1,
+    minWidth: 0,
+  },
   infoValue: {
     fontSize: normalize(11),
     fontFamily: Fonts.Inter_Regular,
     color: Colors.night_blue,
+    flexShrink: 1,
   },
   descriptionTitle: {
     fontSize: normalize(14),

@@ -200,6 +200,19 @@ const SessionViewList: FC<Props> = ({ route }) => {
           setSelectedItem(item);
         }}
         onPress={() => {
+          if (type === 'Completed') {
+            navigate('DrawerNavigation', {
+              screen: 'Dashboard',
+              params: {
+                screen: 'SessionDetails',
+                params: {
+                  details: item,
+                  type: 'CompletedDetails',
+                },
+              },
+            });
+            return;
+          }
           if (type === 'Requests') {
             // navigate('SessionDetails', {
             //   details: item,
@@ -263,27 +276,53 @@ const SessionViewList: FC<Props> = ({ route }) => {
 
   /** Menu options */
   const renderMenuOptions = useMemo(
-    () => [
-      <MenuOptions
-        key="details"
-        icon={Icons.clarify}
-        title="Details"
-        onPress={() => {
-          navigate('SessionDetails', {
-            details: selectedItem,
-            type: 'ScheduledDetails',
-          });
-          handleMenuClose(() => setIsCancelled(false));
-        }}
-      />,
-      <MenuOptions
-        key="cancel"
-        icon={Icons.phone_disabled}
-        title="Request Cancellation"
-        onPress={() => handleMenuClose(() => setIsCancelled(true))}
-      />,
-    ],
-    [handleMenuClose],
+    () =>
+      type === 'Completed'
+        ? [
+            <MenuOptions
+              key="details"
+              icon={Icons.clarify}
+              title="Details"
+              onPress={() => {
+                navigate('SessionDetails', {
+                  details: selectedItem,
+                  type: 'CompletedDetails',
+                });
+                handleMenuClose();
+              }}
+            />,
+            <MenuOptions
+              key="dispute"
+              icon={Icons.feedback}
+              title="Raise a Dispute"
+              onPress={() =>
+                handleMenuClose(() =>
+                  navigate('RaiseDispute', { item: selectedItem }),
+                )
+              }
+            />,
+          ]
+        : [
+            <MenuOptions
+              key="details"
+              icon={Icons.clarify}
+              title="Details"
+              onPress={() => {
+                navigate('SessionDetails', {
+                  details: selectedItem,
+                  type: 'ScheduledDetails',
+                });
+                handleMenuClose(() => setIsCancelled(false));
+              }}
+            />,
+            <MenuOptions
+              key="cancel"
+              icon={Icons.phone_disabled}
+              title="Request Cancellation"
+              onPress={() => handleMenuClose(() => setIsCancelled(true))}
+            />,
+          ],
+    [handleMenuClose, type, selectedItem],
   );
 
   const fetchSearchResults = async (query: string) => {

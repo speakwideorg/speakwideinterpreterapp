@@ -19,6 +19,10 @@ import { useIsFocused } from '@react-navigation/native';
 import { getInterpreterAllSecheduledRequest } from '@app/store/slice/interpreterSession.slice';
 import { useAppDispatch, useAppSelector } from '@app/store';
 import { showMessage } from '@app/utils/helpers/Toast';
+import {
+  ensureCalendarPermission,
+  syncSessionToDeviceCalendar,
+} from '@app/utils/helpers/calendarSync';
 /* ================= CALENDAR PERMISSION ================= */
 const requestPermission = async () => {
   await RNCalendarEvents.requestPermissions();
@@ -77,29 +81,24 @@ export default function DatesCardComponent({
   }
 
   /* ================= SYNC SINGLE SESSION ================= */
-  const syncSessionToCalendar = async (session: any) => {
-    try {
-      const calendars = await RNCalendarEvents.findCalendars();
-      console.log('calenders===>', calendars);
-      const calendar = calendars.find(c => c.isPrimary) || calendars[0];
-      if (!calendar) return null;
-
-      const eventId = await RNCalendarEvents.saveEvent(
-        `${session.language_one} → ${session.language_two}`,
-        {
-          startDate: moment(session.start_date_time).toISOString(),
-          endDate: moment(session.end_date_time).toISOString(),
-          location: session?.location ? session?.location : session?.format,
-          notes: `Session ID: ${session._id}\nClient: ${session.client}`,
-          calendarId: calendar.id,
-        },
-      );
-
-      return eventId;
-    } catch (e) {
-      console.log('Sync error', e);
-      return null;
-    }
+  // Shared with Session Details: dedupes per session across app restarts.
+  const syncSessionToCalendar = async (session: any): Promise<boolean> => {
+    const result = await syncSessionToDeviceCalendar(
+      {
+        _id: session._id,
+        session_ref_number: session.session_ref_number,
+        start_date_time: session.start_date_time,
+        end_date_time: session.end_date_time,
+        isOnSite: session.isOnSite ?? !!session.location,
+        location: session.location,
+        formatTitle: session.format,
+        languages: `${session.language_one} → ${session.language_two}`,
+        expertise: session.type,
+      },
+      session.client,
+      { silent: true },
+    );
+    return result === 'synced' || result === 'already_synced';
   };
 
   useEffect(() => {
@@ -123,12 +122,13 @@ export default function DatesCardComponent({
 
   /* ================= SYNC ALL ================= */
   const syncAllSessionsForDate = async () => {
+    if (!(await ensureCalendarPermission())) return;
     setIsSyncing(true);
     try {
       for (const session of sessionList?.data?.docs || []) {
         if (!syncedEventIds.has(session._id)) {
-          const eventId = await syncSessionToCalendar(session);
-          if (eventId) {
+          const synced = await syncSessionToCalendar(session);
+          if (synced) {
             setSyncedEventIds(prev => new Set(prev).add(session._id));
           }
         }

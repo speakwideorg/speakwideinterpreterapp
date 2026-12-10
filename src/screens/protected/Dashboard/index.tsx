@@ -233,6 +233,11 @@ const Dashboard = () => {
             details: item,
             type: 'RequestDetails',
           });
+        } else if (currentTabLabel === 'Completed') {
+          navigate('SessionDetails', {
+            details: item,
+            type: 'CompletedDetails',
+          });
         }
       }}
       onPressDecline={() =>
@@ -314,6 +319,16 @@ const Dashboard = () => {
         },
       ],
       2: [
+        {
+          icon: Icons.clarify,
+          title: 'Details',
+          onPress: () => {
+            navigate('SessionDetails', {
+              details: selectedItem,
+              type: 'CompletedDetails',
+            });
+          },
+        },
         {
           icon: Icons.feedback,
           title: 'Raise a Dispute',
