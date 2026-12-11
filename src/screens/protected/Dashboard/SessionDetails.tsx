@@ -411,7 +411,19 @@ const SessionDetails: FC<Props> = ({ route }) => {
               </TouchableOpacity>
 
               {canOpenDirections && (
-                <Text style={styles.directionsCue}>Get directions ›</Text>
+                <TouchableOpacity
+                  activeOpacity={0.7}
+                  accessibilityRole="link"
+                  accessibilityHint="Opens driving directions in Maps"
+                  onPress={() =>
+                    openDirections(
+                      sessionLocation,
+                      getInterpreterDetailsResponse?.geo_loc,
+                    )
+                  }
+                >
+                  <Text style={styles.directionsCue}>Get directions ›</Text>
+                </TouchableOpacity>
               )}
             </View>
           </View>

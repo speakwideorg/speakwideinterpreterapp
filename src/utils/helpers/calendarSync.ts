@@ -1,4 +1,4 @@
-import { Alert, Linking } from 'react-native';
+import { Alert, Linking, PermissionsAndroid, Platform } from 'react-native';
 import RNCalendarEvents from 'react-native-calendar-events';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import moment from 'moment';
@@ -53,11 +53,32 @@ export const isSessionSyncedToCalendar = async (
 export const ensureCalendarPermission = async (
   silent: boolean = false,
 ): Promise<boolean> => {
-  let status = await RNCalendarEvents.checkPermissions();
-  if (status !== 'authorized') {
-    status = await RNCalendarEvents.requestPermissions();
+  if (Platform.OS === 'android') {
+    const hasRead = await PermissionsAndroid.check(
+      PermissionsAndroid.PERMISSIONS.READ_CALENDAR,
+    );
+    const hasWrite = await PermissionsAndroid.check(
+      PermissionsAndroid.PERMISSIONS.WRITE_CALENDAR,
+    );
+    if (hasRead && hasWrite) return true;
+
+    const results = await PermissionsAndroid.requestMultiple([
+      PermissionsAndroid.PERMISSIONS.READ_CALENDAR,
+      PermissionsAndroid.PERMISSIONS.WRITE_CALENDAR,
+    ]);
+    const granted =
+      results[PermissionsAndroid.PERMISSIONS.READ_CALENDAR] ===
+        PermissionsAndroid.RESULTS.GRANTED &&
+      results[PermissionsAndroid.PERMISSIONS.WRITE_CALENDAR] ===
+        PermissionsAndroid.RESULTS.GRANTED;
+    if (granted) return true;
+  } else {
+    let status = await RNCalendarEvents.checkPermissions();
+    if (status !== 'authorized') {
+      status = await RNCalendarEvents.requestPermissions();
+    }
+    if (status === 'authorized') return true;
   }
-  if (status === 'authorized') return true;
 
   if (!silent) {
     Alert.alert(
@@ -110,9 +131,12 @@ export const syncSessionToDeviceCalendar = async (
     }
 
     const calendars = await RNCalendarEvents.findCalendars();
+    const writable = calendars.filter(c => c.allowsModifications);
     const calendar =
-      calendars.find(c => c.isPrimary && c.allowsModifications) ||
-      calendars.find(c => c.allowsModifications);
+      writable.find(c => c.type === 'com.google' && c.isPrimary) ||
+      writable.find(c => c.type === 'com.google') ||
+      writable.find(c => c.isPrimary) ||
+      writable[0];
     if (!calendar) {
       if (!silent) {
         Alert.alert(
@@ -144,6 +168,7 @@ export const syncSessionToDeviceCalendar = async (
         endDate: moment.utc(session.end_date_time).toISOString(),
         location,
         notes,
+        description: notes,
       },
     );
 

@@ -262,8 +262,9 @@ const styles = StyleSheet.create({
   },
   address: {
     fontFamily: Fonts.Inter_Regular,
-    fontSize: normalize(11),
+    fontSize: normalize(10),
     color: '#535353',
+    flex: 1,
   },
   row: {
     flexDirection: 'row',

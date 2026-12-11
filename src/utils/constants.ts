@@ -12,8 +12,8 @@ import {
   NEXT_PUBLIC_RECAPTCHA_V2_SITE_KEY,
 } from '@env';
 
-// const base_url = BASE_URL;
-const base_url = BASE_URL_LIVE;
+const base_url = BASE_URL;
+// const base_url = BASE_URL_LIVE;
 // const base_url = 'http://192.168.6.139:1892';
 // const base_url = 'https://c48f48cace81.ngrok-free.app';
 
